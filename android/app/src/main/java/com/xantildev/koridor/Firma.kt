@@ -39,6 +39,7 @@ object AppSettings {
         avoidTolls = prefs.getBoolean("ucretsiz_yol", false)
         trafficLayer = prefs.getBoolean("trafik_katmani", true)
         techLog = prefs.getBoolean("teknik_kayit", true)
+        plainMap = prefs.getBoolean("sade_harita", false)
         loadMap()
     }
 
@@ -55,6 +56,11 @@ object AppSettings {
     var techLog by mutableStateOf(true)
         private set
     fun chooseTechLog(v: Boolean) { techLog = v; prefs.edit().putBoolean("teknik_kayit", v).apply() }
+
+    /** Sade harita: koridorların kırmızı, radarlı bölümlerin turuncu, rotadaki trafiğin sarı/kırmızı çizimi kapalı; yalnız mavi rota. */
+    var plainMap by mutableStateOf(false)
+        private set
+    fun choosePlainMap(v: Boolean) { plainMap = v; prefs.edit().putBoolean("sade_harita", v).apply(); MapExtras.rebuild() }
 
     fun chooseTrafficLayer(v: Boolean) { trafficLayer = v; prefs.edit().putBoolean("trafik_katmani", v).apply() }
 

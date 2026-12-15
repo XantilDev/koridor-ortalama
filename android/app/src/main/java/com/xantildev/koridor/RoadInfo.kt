@@ -21,7 +21,7 @@ object MapExtras {
     private var cache: List<XLine> = emptyList()
 
     /** Değişince haritalar yeniden çizer. */
-    fun key(): String = "${System.identityHashCode(RouteSession.info)}/${Traffic.version}/${RadarMap.updatedAt}/${OurRadar.version}/$bump"
+    fun key(): String = "${System.identityHashCode(RouteSession.info)}/${Traffic.version}/${RadarMap.updatedAt}/${OurRadar.version}/$bump/${AppSettings.plainMap}"
 
     fun points(): List<XPoint> = OurRadar.spots.map { s ->
         XPoint(s.ll, s.icon, "Tahmini ${s.label} · ${OurRadar.seenText(s)}")
@@ -35,7 +35,7 @@ object MapExtras {
         cacheKey = k
         val inf = RouteSession.info
         val out = ArrayList<XLine>()
-        if (inf != null && inf.line.size >= 2) {
+        if (inf != null && inf.line.size >= 2 && !AppSettings.plainMap) {
             // Radar/kontrol bulunan ilçe arası bölümler: rotanın çevresinde turuncu geniş bant
             RadarMap.segs.filter { it.info.target == inf.target && (it.radar > 0 || it.other > 0) }.forEach { g ->
                 val s0 = inf.project(g.info.pointAt(g.startAlong)).first

@@ -121,7 +121,10 @@ fun BigDrive(s: UiState, onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Directions.next?.let { NavBanner(it, wide) }
-            if (s.approachC != null) ApproachBanner(s, big = wide)
+            // Haritanın üstündeki bilgi kutuları. Telefonda haritayı kapatmasın diye "Detay" altında toplanır;
+            // EDS'ye ya da ileride işaretli radar/çevirme noktasına 2 km kala ve koridor girişinde kendiliğinden açılır.
+            val chips = ArrayList<@Composable () -> Unit>()
+            if (s.approachC != null) chips.add { ApproachBanner(s, big = wide) }
             else {
                 val topChip = when {
                     inC -> "● Koridordasın · ${Geo.fmtKm(s.remaining)} kaldı" + if (s.partial) " · kısmi" else ""
@@ -129,23 +132,46 @@ fun BigDrive(s: UiState, onClose: () -> Unit) {
                     next != null && pos != null -> "Sıradaki EDS ${Geo.fmtKm(Geo.dist(pos, next.from))} · ${next.limit?.let { "limit $it" } ?: "limit ?"}"
                     else -> null
                 }
-                topChip?.let { MapChip(it, Modifier, if (inC || c != null) BWarn else BFg) }
+                topChip?.let { t -> chips.add { MapChip(t, Modifier, if (inC || c != null) BWarn else BFg) } }
             }
-            Traffic.ahead?.let { MapChip(it, Modifier, if (Traffic.aheadJam) BOver else BWarn) }
-            OurRadar.aheadText?.let { MapChip(it, Modifier, BOver) }
-            MarkUndoChip()
+            Traffic.ahead?.let { t -> chips.add { MapChip(t, Modifier, if (Traffic.aheadJam) BOver else BWarn) } }
+            OurRadar.aheadText?.let { t -> chips.add { MapChip(t, Modifier, BOver) } }
             val rc = RadarMap.currentText
             if (rc != null) {
-                MapChip("🚓 $rc", Modifier, if (rc.startsWith("Bu bölümde uygulama yok")) BFg else BOver)
-                RadarMap.remainingText?.let { MapChip(it + (RadarMap.timeText()?.let { t -> " · $t" } ?: ""), Modifier, BWarn) }
+                chips.add { MapChip("🚓 $rc", Modifier, if (rc.startsWith("Bu bölümde uygulama yok")) BFg else BOver) }
+                RadarMap.remainingText?.let { t -> chips.add { MapChip(t + (RadarMap.timeText()?.let { x -> " · $x" } ?: ""), Modifier, BWarn) } }
             } else (RadarMap.remainingNow ?: RouteSession.enforcement)?.let { e ->
                 val r = e.radar; val o = e.other
                 val t = RadarMap.timeText() ?: RouteSession.enforcementTime()
-                if (r != null || o != null) MapChip("🚓 Kalan rotada " + listOfNotNull(r?.let { "$it radar" }, o?.let { "$it kontrol" }).joinToString(" · ") +
-                    " noktası" + (t?.let { " · EGM $it" } ?: ""), Modifier, BOver)
+                if (r != null || o != null) chips.add {
+                    MapChip("🚓 Kalan rotada " + listOfNotNull(r?.let { "$it radar" }, o?.let { "$it kontrol" }).joinToString(" · ") +
+                        " noktası" + (t?.let { " · EGM $it" } ?: ""), Modifier, BOver)
+                }
             }
-            RadarMap.status?.let { MapChip(it, Modifier, BMuted) }
-            if (RouteSession.shownAlts.size > 1) RouteChoices(compact = true)
+            RadarMap.status?.let { t -> chips.add { MapChip(t, Modifier, BMuted) } }
+            if (RouteSession.shownAlts.size > 1) chips.add { RouteChoices(compact = true) }
+
+            if (wide) {
+                MarkUndoChip()
+                chips.forEach { it() }
+            } else {
+                var openManual by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+                // Elle açılan detay 20 sn sonra kendiliğinden kapanır (harita görünsün)
+                androidx.compose.runtime.LaunchedEffect(openManual) { if (openManual) { kotlinx.coroutines.delay(20_000); openManual = false } }
+                val auto = ((s.approachD ?: Double.MAX_VALUE) <= 2_000 && s.approachC != null) ||
+                    (OurRadar.aheadM ?: Double.MAX_VALUE) <= 2_000 || (c != null && !inC)
+                val open = openManual || auto
+                MarkUndoChip()
+                if (chips.isNotEmpty()) {
+                    Text(
+                        (if (open) "Detayı gizle ▴" else "Detay (${chips.size}) ▾"),
+                        color = BFg, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(BGlass).border(1.dp, BLine, RoundedCornerShape(14.dp))
+                            .clickable { openManual = !open }.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
+                    if (open) chips.forEach { it() }
+                }
+            }
         }
         if (s.driving && route != null && remTot != null && !detail) {
             val etaSec = route.etaS(remTot)   // Google'ın trafikli süresinden; 5 dk'da bir yenilenir
@@ -220,6 +246,14 @@ private fun SidePanel(
                     fontSize = big, lineHeight = big, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text("km/s ort", color = BMuted, fontSize = if (roomy) 13.sp else 10.sp, maxLines = 1)
             }
+        }
+        // Şimdiki hızla koridor sonuna kadar gidilirse çıkıştaki ortalama
+        val spNow = s.speedKmh
+        if (inC && spNow != null && spNow >= 10 && s.elapsed > 30 && s.remaining > 50) {
+            val proj = (s.traveled + s.remaining) / (s.elapsed + s.remaining / (spNow / 3.6)) * 3.6
+            val pc = if (lim != null && proj > lim * 1.1) BOver else if (lim != null && proj > lim) BWarn else BOk
+            Text("Bu hızla bitiş: ${proj.roundToInt()}", color = pc, fontSize = if (roomy) 15.sp else 12.sp,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.fillMaxWidth())
         }
         if (inC) LinearProgressIndicator(
             progress = { s.progress },

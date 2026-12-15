@@ -42,6 +42,8 @@ object OurRadar {
         private set
     /** Ekranda: "📷 Tahmini radar 2,4 km · 5 kez görüldü" */
     var aheadText by mutableStateOf<String?>(null)
+    /** İleride tahmini noktaya kalan mesafe (m); yoksa null. Telefonda "Detay" 2 km kala kendiliğinden açılır. */
+    var aheadM by mutableStateOf<Double?>(null)
         private set
     /** Son işaret: ekranda "Geri al" için (15 sn). */
     var lastMarkId by mutableStateOf<String?>(null)
@@ -198,15 +200,16 @@ object OurRadar {
 
     /** Sürüşte her konumda: rotada / gidiş yönünde ileride tahmini nokta var mı. */
     fun onFix(p: LatLng, kmh: Int?) {
-        if (!enabled || spots.isEmpty()) { aheadText = null; return }
+        if (!enabled || spots.isEmpty()) { aheadText = null; aheadM = null; return }
         val dist = Engine.state.value.trip.dist
         if (dist + 1 < lastDist) warned.clear()   // yeni yolculuk başladı
         lastDist = dist
         val inf = RouteSession.info
         val ahead = if (inf != null && inf.line.size >= 2 && Geo.distToLine(p, inf.line) < 300) aheadOnRoute(spots, inf, p)
             else aheadByHeading(spots, p, currentHeading(), kmh)
-        if (ahead == null) { aheadText = null; return }
+        if (ahead == null) { aheadText = null; aheadM = null; return }
         val (s, d) = ahead
+        aheadM = d
         aheadText = "${s.icon} Tahmini ${s.label} ${Geo.fmtKm(d)} · ${seenText(s)}"
         val level = warned[s.key] ?: 0
         val far = if (inf != null) 3_000.0 else 1_500.0

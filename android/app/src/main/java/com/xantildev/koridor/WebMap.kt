@@ -125,13 +125,13 @@ class WebMapHolder(ctx: Context) : LiveMapView {
         }
         // Koridorlar (rotadakiler rotanın etrafında kırmızı kenar)
         val sim = s.mode == "sim"
-        val ck = (ver * 2 + if (sim) 1 else 0) * 31 + System.identityHashCode(ri)
+        val ck = (ver * 2 + if (sim) 1 else 0) * 31 + System.identityHashCode(ri) + if (AppSettings.plainMap) 7 else 0
         if (ck != corrKey) {
             corrKey = ck
-            val base = if (ri != null) CorridorStore.all().filter { c ->
+            val base = if (AppSettings.plainMap) emptyList() else if (ri != null) CorridorStore.all().filter { c ->
                 ri.corridors.any { it.key == c.key } || (Geo.distToLine(c.from, ri.line) < 400 && Geo.distToLine(c.to, ri.line) < 400)
             } else CorridorStore.all()
-            val list = base + if (sim) listOf(CorridorStore.withOverride(Engine.DEMO)) else emptyList()
+            val list = base + if (sim && !AppSettings.plainMap) listOf(CorridorStore.withOverride(Engine.DEMO)) else emptyList()
             val sb = StringBuilder("[")
             list.forEachIndexed { i, c ->
                 if (i > 0) sb.append(',')

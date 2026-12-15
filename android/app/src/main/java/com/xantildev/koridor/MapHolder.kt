@@ -170,7 +170,7 @@ class MapHolder(ctx: Context) : LiveMapView {
 
     override fun update(s: UiState, ver: Int, follow: Boolean) {
         val sim = s.mode == "sim"
-        val key = (ver * 2 + if (sim) 1 else 0) * 31 + System.identityHashCode(RouteSession.info)
+        val key = (ver * 2 + if (sim) 1 else 0) * 31 + System.identityHashCode(RouteSession.info) + if (AppSettings.plainMap) 7 else 0
         if (key != drawnKey) {
             drawnKey = key
             drawCorridors(sim)
@@ -263,6 +263,7 @@ class MapHolder(ctx: Context) : LiveMapView {
     private fun drawCorridors(sim: Boolean) {
         corr.items.clear()
         corrUnder.items.clear()
+        if (AppSettings.plainMap) return   // sade harita: yalnız mavi rota
         // Rota seçiliyse yalnızca rotadaki koridorlar; değilse hepsi (tanıma için saklananlar dahil)
         val ri = RouteSession.info
         val base = if (ri != null) {

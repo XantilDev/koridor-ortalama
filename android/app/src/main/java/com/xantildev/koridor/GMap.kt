@@ -138,7 +138,7 @@ class GMapHolder(ctx: Context) : LiveMapView {
             runCatching { m.setMapStyle(if (n) MapStyleOptions(DARK) else null) }
         }
         val sim = s.mode == "sim"
-        val key = (ver * 2 + if (sim) 1 else 0) * 31 + System.identityHashCode(RouteSession.info)
+        val key = (ver * 2 + if (sim) 1 else 0) * 31 + System.identityHashCode(RouteSession.info) + if (AppSettings.plainMap) 7 else 0
         if (key != drawnKey) {
             drawnKey = key
             drawCorridors(m, sim)
@@ -262,6 +262,7 @@ class GMapHolder(ctx: Context) : LiveMapView {
     private fun drawCorridors(m: GoogleMap, sim: Boolean) {
         corrObjs.forEach { o -> when (o) { is Polyline -> o.remove(); is Marker -> o.remove() } }
         corrObjs.clear()
+        if (AppSettings.plainMap) return   // sade harita: yalnız mavi rota
         val ri = RouteSession.info
         val base = if (ri != null) {
             CorridorStore.all().filter { c ->
