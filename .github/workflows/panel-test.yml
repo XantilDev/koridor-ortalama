@@ -1,0 +1,25 @@
+name: Panel Test APK
+on:
+  push:
+    branches: [panel-test]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Yayınla (yalnız elle kurulum)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk PanelTest.apk
+          gh release delete panel-test --yes --cleanup-tag 2>/dev/null || true
+          gh release create panel-test PanelTest.apk --target "${{ github.sha }}" --prerelease \
+            --title "Panel Test #${{ github.run_number }} (Koridor Ortalama değil)" \
+            --notes "Gösterge paneline çizim testi. Ayrı uygulama: com.xantildev.paneltest"
